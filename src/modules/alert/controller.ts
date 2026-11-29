@@ -1,7 +1,9 @@
 import { Body, Controller, Post } from '@nestjs/common'
 import { ApiBody, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
+import { z } from 'zod'
 
 import { ILoggerAdapter } from '@/infra/logger'
+import { apiResponseSchema } from '@/utils/openapi'
 
 @ApiTags('Alerts')
 @Controller('alert')
@@ -11,7 +13,7 @@ export class AlertController {
   @ApiOperation({ summary: 'Receive an alert webhook' })
   @ApiBody({ schema: { type: 'object', additionalProperties: true } })
   @ApiCreatedResponse({
-    schema: { type: 'object', properties: { status: { type: 'string', example: 'ok' } }, required: ['status'] }
+    schema: apiResponseSchema(z.object({ status: z.string() }))
   })
   @Post()
   handleAlert(@Body() body: unknown) {

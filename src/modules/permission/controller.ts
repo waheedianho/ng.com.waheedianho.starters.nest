@@ -12,7 +12,7 @@ import { PermissionGetByIdInput, PermissionGetByIdOutput } from '@/core/permissi
 import { PermissionListInput, PermissionListOutput } from '@/core/permission/use-cases/permission-list'
 import { PermissionUpdateInput, PermissionUpdateOutput } from '@/core/permission/use-cases/permission-update'
 import { Permission } from '@/utils/decorators'
-import { ApiErrors, ApiPaginatedResponse, ApiResourceId, openApiSchema } from '@/utils/openapi'
+import { ApiErrors, ApiPaginatedResponse, ApiResourceId, apiResponseSchema, openApiSchema } from '@/utils/openapi'
 import { ApiRequest } from '@/utils/request'
 import { SearchHttpSchema } from '@/utils/search'
 import { SortHttpSchema } from '@/utils/sort'
@@ -25,7 +25,7 @@ import {
   IPermissionUpdateAdapter
 } from './adapter'
 
-const permissionSchema = openApiSchema(PermissionEntitySchema)
+const permissionSchema = apiResponseSchema(PermissionEntitySchema)
 
 @ApiTags('Permissions')
 @ApiBearerAuth()

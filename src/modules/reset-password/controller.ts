@@ -1,3 +1,6 @@
+/**
+ * @see https://github.com/mikemajesty/nestjs-microservice-boilerplate-api/blob/master/guides/modules/controller.md
+ */
 import { Controller, HttpCode, Post, Put, Req, Version } from '@nestjs/common'
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger'
 
@@ -11,7 +14,7 @@ import {
   ResetPasswordSendEmailOutput,
   ResetPasswordSendEmailSchema
 } from '@/core/reset-password/use-cases/reset-password-send-email'
-import { ApiErrors, openApiSchema } from '@/utils/openapi'
+import { ApiErrors, apiResponseSchema, openApiSchema } from '@/utils/openapi'
 import { ApiRequest } from '@/utils/request'
 
 import { IConfirmResetPasswordAdapter, ISendEmailResetPasswordAdapter } from './adapter'
@@ -26,7 +29,7 @@ export class ResetPasswordController {
 
   @ApiOperation({ summary: 'Request a password reset email' })
   @ApiBody({ schema: openApiSchema(ResetPasswordSendEmailSchema) })
-  @ApiCreatedResponse({ description: 'Reset request accepted' })
+  @ApiCreatedResponse({ description: 'Reset request accepted', schema: apiResponseSchema() })
   @ApiErrors(400, 404)
   @Post('send-email')
   @Version('1')
@@ -37,7 +40,7 @@ export class ResetPasswordController {
   @ApiOperation({ summary: 'Reset a password' })
   @ApiParam({ name: 'token', type: String, description: 'Password reset token' })
   @ApiBody({ schema: openApiSchema(ResetPasswordConfirmSchema.omit({ token: true })) })
-  @ApiOkResponse({ description: 'Password reset' })
+  @ApiOkResponse({ description: 'Password reset', schema: apiResponseSchema() })
   @ApiErrors(400, 401, 404)
   @Put(':token')
   @Version('1')

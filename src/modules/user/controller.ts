@@ -13,7 +13,14 @@ import { UserGetByIdInput, UserGetByIdOutput } from '@/core/user/use-cases/user-
 import { UserListInput, UserListOutput } from '@/core/user/use-cases/user-list'
 import { UserUpdateFieldsSchema, UserUpdateInput, UserUpdateOutput } from '@/core/user/use-cases/user-update'
 import { Permission } from '@/utils/decorators'
-import { ApiErrors, ApiPaginatedResponse, ApiResourceId, createdResourceSchema, openApiSchema } from '@/utils/openapi'
+import {
+  ApiErrors,
+  ApiPaginatedResponse,
+  ApiResourceId,
+  apiResponseSchema,
+  createdResourceSchema,
+  openApiSchema
+} from '@/utils/openapi'
 import { ApiRequest, UserRequest } from '@/utils/request'
 import { SearchHttpSchema } from '@/utils/search'
 import { SortHttpSchema } from '@/utils/sort'
@@ -28,7 +35,7 @@ import {
 } from './adapter'
 
 const publicUser = UserEntitySchema.omit({ password: true })
-const userSchema = openApiSchema(publicUser)
+const userSchema = apiResponseSchema(publicUser)
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -86,7 +93,7 @@ export class UserController {
   }
 
   @ApiOperation({ summary: 'Get the signed-in user' })
-  @ApiOkResponse({ schema: openApiSchema(publicUser.pick({ id: true, email: true, name: true })) })
+  @ApiOkResponse({ schema: apiResponseSchema(publicUser.pick({ id: true, email: true, name: true })) })
   @Get('/me')
   @Version('1')
   me(@Req() { user }: ApiRequest): UserRequest {
@@ -107,7 +114,7 @@ export class UserController {
   @ApiOperation({ summary: 'Change a user password' })
   @ApiResourceId()
   @ApiBody({ schema: openApiSchema(UserChangePasswordFieldsSchema) })
-  @ApiOkResponse({ description: 'Password changed' })
+  @ApiOkResponse({ description: 'Password changed', schema: apiResponseSchema() })
   @ApiErrors(400, 403, 404, 409)
   @Put('change-password/:id')
   @Version('1')

@@ -8,14 +8,21 @@ import { CatGetByIdInput, CatGetByIdOutput } from '@/core/cat/use-cases/cat-get-
 import { CatListInput, CatListOutput } from '@/core/cat/use-cases/cat-list'
 import { CatUpdateInput, CatUpdateOutput } from '@/core/cat/use-cases/cat-update'
 import { Permission } from '@/utils/decorators'
-import { ApiErrors, ApiPaginatedResponse, ApiResourceId, createdResourceSchema, openApiSchema } from '@/utils/openapi'
+import {
+  ApiErrors,
+  ApiPaginatedResponse,
+  ApiResourceId,
+  apiResponseSchema,
+  createdResourceSchema,
+  openApiSchema
+} from '@/utils/openapi'
 import { ApiRequest } from '@/utils/request'
 import { SearchHttpSchema } from '@/utils/search'
 import { SortHttpSchema } from '@/utils/sort'
 
 import { ICatCreateAdapter, ICatDeleteAdapter, ICatGetByIdAdapter, ICatListAdapter, ICatUpdateAdapter } from './adapter'
 
-const catSchema = openApiSchema(CatEntitySchema)
+const catSchema = apiResponseSchema(CatEntitySchema)
 
 @ApiTags('Cats')
 @ApiBearerAuth()

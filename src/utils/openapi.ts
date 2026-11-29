@@ -18,7 +18,24 @@ export function openApiSchema(schema: z.ZodType): SchemaObject {
   }) as SchemaObject
 }
 
-export const createdResourceSchema = openApiSchema(z.object({ id: z.uuid(), created: z.boolean() }))
+const responseMetaSchema = z.object({
+  traceid: z.string().optional(),
+  timestamp: z.string(),
+  path: z.string()
+})
+
+export function apiResponseSchema(data: z.ZodType = z.null()): SchemaObject {
+  return openApiSchema(
+    z.object({
+      status: z.int(),
+      message: z.string(),
+      data,
+      meta: responseMetaSchema
+    })
+  )
+}
+
+export const createdResourceSchema = apiResponseSchema(z.object({ id: z.uuid(), created: z.boolean() }))
 
 export function ApiResourceId() {
   return ApiParam({ name: 'id', schema: { type: 'string', format: 'uuid' } })
@@ -32,7 +49,7 @@ export function ApiPaginatedResponse(item: z.ZodType) {
     ApiQuery({ name: 'search', required: false, type: String, example: 'name:example' }),
     ApiOkResponse({
       description: 'Paginated results',
-      schema: openApiSchema(
+      schema: apiResponseSchema(
         z.object({
           docs: z.array(item),
           page: z.int(),

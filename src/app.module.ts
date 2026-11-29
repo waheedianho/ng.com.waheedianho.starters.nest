@@ -17,6 +17,7 @@ import {
   HttpLoggerInterceptor,
   MetricsInterceptor,
   RequestTimeoutInterceptor,
+  ResponseInterceptor,
   TracingInterceptor
 } from './middlewares/interceptors'
 import { AlertModule } from './modules/alert/module'
@@ -73,6 +74,13 @@ import { RoleModule } from './modules/role/module'
       useFactory() {
         return new MetricsInterceptor()
       }
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useFactory(reflector: Reflector) {
+        return new ResponseInterceptor(reflector)
+      },
+      inject: [Reflector]
     },
     {
       provide: APP_GUARD,

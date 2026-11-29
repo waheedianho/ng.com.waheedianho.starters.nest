@@ -9,12 +9,12 @@ import { RefreshTokenInput, RefreshTokenOutput, RefreshTokenSchema } from '@/cor
 import { IHttpAdapter } from '@/infra/http'
 import { ISecretsAdapter } from '@/infra/secrets'
 import { ITokenAdapter } from '@/libs/token'
-import { ApiErrors, openApiSchema } from '@/utils/openapi'
+import { ApiErrors, apiResponseSchema, openApiSchema } from '@/utils/openapi'
 import { ApiRequest } from '@/utils/request'
 
 import { ILoginAdapter, IRefreshTokenAdapter } from './adapter'
 
-const tokensSchema = openApiSchema(z.object({ accessToken: z.string(), refreshToken: z.string() }))
+const tokensSchema = apiResponseSchema(z.object({ accessToken: z.string(), refreshToken: z.string() }))
 const redirectHeaders = { Location: { schema: { type: 'string' } } }
 
 @ApiTags('Authentication')

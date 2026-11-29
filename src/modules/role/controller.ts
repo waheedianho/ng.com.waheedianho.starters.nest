@@ -10,7 +10,14 @@ import { RoleGetByIdInput, RoleGetByIdOutput } from '@/core/role/use-cases/role-
 import { RoleListInput, RoleListOutput } from '@/core/role/use-cases/role-list'
 import { RoleUpdateInput, RoleUpdateOutput } from '@/core/role/use-cases/role-update'
 import { Permission } from '@/utils/decorators'
-import { ApiErrors, ApiPaginatedResponse, ApiResourceId, createdResourceSchema, openApiSchema } from '@/utils/openapi'
+import {
+  ApiErrors,
+  ApiPaginatedResponse,
+  ApiResourceId,
+  apiResponseSchema,
+  createdResourceSchema,
+  openApiSchema
+} from '@/utils/openapi'
 import { ApiRequest } from '@/utils/request'
 import { SearchHttpSchema } from '@/utils/search'
 import { SortHttpSchema } from '@/utils/sort'
@@ -25,7 +32,7 @@ import {
   IRoleUpdateAdapter
 } from './adapter'
 
-const roleSchema = openApiSchema(RoleEntitySchema)
+const roleSchema = apiResponseSchema(RoleEntitySchema)
 const permissionsBody = openApiSchema(z.object({ permissions: z.array(z.string()) }))
 
 @ApiTags('Roles')
@@ -108,7 +115,7 @@ export class RoleController {
   @ApiOperation({ summary: 'Add permissions to a role' })
   @ApiResourceId()
   @ApiBody({ schema: permissionsBody })
-  @ApiOkResponse({ description: 'Permissions added' })
+  @ApiOkResponse({ description: 'Permissions added', schema: apiResponseSchema() })
   @ApiErrors(400, 404)
   @Put('/add-permissions/:id')
   @Version('1')
@@ -120,7 +127,7 @@ export class RoleController {
   @ApiOperation({ summary: 'Remove permissions from a role' })
   @ApiResourceId()
   @ApiBody({ schema: permissionsBody })
-  @ApiOkResponse({ description: 'Permissions removed' })
+  @ApiOkResponse({ description: 'Permissions removed', schema: apiResponseSchema() })
   @ApiErrors(400, 404)
   @Put('/remove-permissions/:id')
   @HttpCode(200)
