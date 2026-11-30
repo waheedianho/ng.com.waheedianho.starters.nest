@@ -1,5 +1,6 @@
 import { IRepository } from '@/infra/repository'
 
+import { EmailVerificationEntity } from '../entity/email-verification'
 import { UserEntity } from '../entity/user'
 import { UserListInput, UserListOutput } from '../use-cases/user-list'
 
@@ -14,4 +15,8 @@ export abstract class IUserRepository extends IRepository<UserEntity> {
     filter: Partial<UserEntity>,
     relations: { [key in keyof Partial<UserEntity>]: true | false }
   ): Promise<UserEntity>
+
+  abstract saveEmailVerification(verification: EmailVerificationEntity): Promise<EmailVerificationEntity>
+  abstract findEmailVerificationByEmail(email: string): Promise<EmailVerificationEntity | null>
+  abstract removeEmailVerification(id: string): Promise<void>
 }

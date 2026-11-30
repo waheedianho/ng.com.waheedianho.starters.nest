@@ -40,6 +40,15 @@ export class UserSchema extends BaseEntity {
   @Column('text')
   email!: string
 
+  @Column('text', { default: 'UTC' })
+  timezone!: string
+
+  @Column('text', { nullable: true })
+  profileImageUrl!: string | null
+
+  @Column('boolean', { default: false })
+  isEmailVerified!: boolean
+
   @OneToOne(() => UserPasswordSchema, { cascade: ['insert', 'recover', 'update', 'remove', 'soft-remove'] })
   @JoinColumn()
   password!: Relation<UserPasswordSchema>

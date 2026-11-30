@@ -53,11 +53,22 @@ export class DateUtils {
   }
 
   static isValidTimezone(timezone: string): boolean {
+    if (!timezone || typeof timezone !== 'string') {
+      return false
+    }
     try {
-      DateTime.now().setZone(timezone)
-      return true
+      return DateTime.now().setZone(timezone).isValid
     } catch {
       return false
+    }
+  }
+
+  static formatInTimezone(date: Date, timezone = 'UTC'): { iso: string; timezone: string } {
+    const safeZone = this.isValidTimezone(timezone) ? timezone : this.DEFAULT_TIMEZONE
+    const dt = DateTime.fromJSDate(date, { zone: 'utc' }).setZone(safeZone)
+    return {
+      iso: dt.toISO() ?? date.toISOString(),
+      timezone: safeZone
     }
   }
 }

@@ -3,7 +3,7 @@ import { BaseEntity } from '@/utils/entity'
 import { Infer, InputValidator } from '@/utils/validator'
 
 const ID = InputValidator.string().uuid()
-const Token = InputValidator.string().min(1).trim()
+const Token = InputValidator.string().length(6).trim()
 const User = UserEntitySchema
 const CreatedAt = InputValidator.date().nullish()
 const UpdatedAt = InputValidator.date().nullish()

@@ -1,10 +1,9 @@
 import { UserEntity, UserEntitySchema } from '@/core/user/entity/user'
 import { IUserRepository } from '@/core/user/repository/user'
 import { SendEmailInput } from '@/infra/email'
-import { ISecretsAdapter } from '@/infra/secrets'
 import { IEventAdapter } from '@/libs/event'
 import { EventNameEnum } from '@/libs/event/types'
-import { ITokenAdapter } from '@/libs/token'
+import { CryptoUtils } from '@/utils/crypto'
 import { ValidateSchema } from '@/utils/decorators'
 import { ApiNotFoundException } from '@/utils/exception'
 import { IDGeneratorUtils } from '@/utils/id-generator'
@@ -22,9 +21,7 @@ export class ResetPasswordSendEmailUsecase implements IUsecase {
   constructor(
     private readonly resetPasswordRepository: IResetPasswordRepository,
     private readonly userRepository: IUserRepository,
-    private readonly token: ITokenAdapter,
-    private readonly event: IEventAdapter,
-    private readonly secret: ISecretsAdapter
+    private readonly event: IEventAdapter
   ) {}
 
   @ValidateSchema(ResetPasswordSendEmailSchema)
@@ -32,29 +29,24 @@ export class ResetPasswordSendEmailUsecase implements IUsecase {
     const user = await this.userRepository.findOne({ email })
 
     if (!user) {
-      throw new ApiNotFoundException('user not found')
+      throw new ApiNotFoundException('userNotFound')
     }
 
-    const resetPassword = await this.resetPasswordRepository.findByIdUserId(user.id)
+    await this.resetPasswordRepository.removeByUserId(user.id)
 
-    if (resetPassword) {
-      this.sendEmail(user, resetPassword.token)
-      return
-    }
-
-    const hash = this.token.sign({ id: user.id })
-    const entity = new ResetPasswordEntity({ id: IDGeneratorUtils.uuid(), token: hash.token, user })
+    const otp = CryptoUtils.generateOTP(6)
+    const entity = new ResetPasswordEntity({ id: IDGeneratorUtils.uuid(), token: otp, user })
 
     await this.resetPasswordRepository.create(entity.toObject())
-    this.sendEmail(user, hash.token)
+    this.sendEmail(user, otp)
   }
 
-  private sendEmail(user: UserEntity, token: string) {
+  private sendEmail(user: UserEntity, otp: string) {
     this.event.emit<SendEmailInput>(EventNameEnum.SEND_EMAIL, {
       email: user.email,
       subject: 'Reset password',
       template: 'reque-reset-password',
-      payload: { name: user.name, link: `${this.secret.HOST}/api/v1/reset-password/${token}` }
+      payload: { name: user.name, otp }
     })
   }
 }

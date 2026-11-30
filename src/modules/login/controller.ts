@@ -1,19 +1,47 @@
-import { Controller, Get, Post, Req, Res, Version } from '@nestjs/common'
-import { ApiBody, ApiCreatedResponse, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger'
+import { Controller, Get, HttpCode, Post, Req, Res, Version } from '@nestjs/common'
+import {
+  ApiBody,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags
+} from '@nestjs/swagger'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
+import { UserEntity } from '@/core/user/entity/user'
+import { AuthTokensResponseSchema } from '@/core/user/helper/auth-tokens'
 import { IUserRepository } from '@/core/user/repository/user'
 import { LoginInput, LoginOutput, LoginSchema } from '@/core/user/use-cases/user-login'
+import {
+  LoginResendOtpInput,
+  LoginResendOtpOutput,
+  LoginResendOtpSchema
+} from '@/core/user/use-cases/user-login-resend-otp'
+import {
+  LoginVerifyOtpInput,
+  LoginVerifyOtpOutput,
+  LoginVerifyOtpSchema
+} from '@/core/user/use-cases/user-login-verify-otp'
 import { RefreshTokenInput, RefreshTokenOutput, RefreshTokenSchema } from '@/core/user/use-cases/user-refresh-token'
+import { UserRegisterInput, UserRegisterOutput, UserRegisterSchema } from '@/core/user/use-cases/user-register'
 import { IHttpAdapter } from '@/infra/http'
 import { ISecretsAdapter } from '@/infra/secrets'
 import { ITokenAdapter } from '@/libs/token'
-import { ApiErrors, apiResponseSchema, openApiSchema } from '@/utils/openapi'
+import { ResponseMessage } from '@/utils/decorators'
+import { ApiErrors, apiResponseSchema, createdResourceSchema, openApiSchema } from '@/utils/openapi'
 import { ApiRequest } from '@/utils/request'
 
-import { ILoginAdapter, IRefreshTokenAdapter } from './adapter'
+import { IUserRegisterAdapter } from '../user/adapter'
+import { ILoginAdapter, ILoginResendOtpAdapter, ILoginVerifyOtpAdapter, IRefreshTokenAdapter } from './adapter'
 
+const mfaChallengeSchema = apiResponseSchema(
+  z.object({ requires2FA: z.boolean(), mfaToken: z.string(), message: z.string() })
+)
+const loginTokensSchema = apiResponseSchema(AuthTokensResponseSchema)
+const resendOtpSchema = apiResponseSchema(z.object({ sent: z.boolean(), message: z.string() }))
 const tokensSchema = apiResponseSchema(z.object({ accessToken: z.string(), refreshToken: z.string() }))
 const redirectHeaders = { Location: { schema: { type: 'string' } } }
 
@@ -22,21 +50,61 @@ const redirectHeaders = { Location: { schema: { type: 'string' } } }
 export class LoginController {
   constructor(
     private readonly loginUsecase: ILoginAdapter,
+    private readonly loginVerifyOtpUsecase: ILoginVerifyOtpAdapter,
+    private readonly loginResendOtpUsecase: ILoginResendOtpAdapter,
     private readonly refreshTokenUsecase: IRefreshTokenAdapter,
+    private readonly registerUsecase: IUserRegisterAdapter,
     private readonly secret: ISecretsAdapter,
     private readonly http: IHttpAdapter,
     private readonly userRepository: IUserRepository,
     private readonly tokenService: ITokenAdapter
   ) {}
 
-  @ApiOperation({ summary: 'Sign in with email and password' })
+  @ApiOperation({ summary: 'Register a new user' })
+  @ApiBody({ schema: openApiSchema(UserRegisterSchema) })
+  @ApiCreatedResponse({ schema: createdResourceSchema })
+  @ApiErrors(400, 404, 409)
+  @Post('register')
+  @Version('1')
+  @HttpCode(201)
+  async register(@Req() { body }: ApiRequest): Promise<UserRegisterOutput> {
+    return this.registerUsecase.execute(body as UserRegisterInput)
+  }
+
+  @ApiOperation({ summary: 'Sign in with email and password (sends 2FA OTP to email)' })
   @ApiBody({ schema: openApiSchema(LoginSchema) })
-  @ApiCreatedResponse({ schema: tokensSchema })
-  @ApiErrors(400, 401, 404)
+  @ApiOkResponse({ schema: mfaChallengeSchema })
+  @HttpCode(200)
+  @ApiErrors(400, 401, 403, 404)
   @Post('login')
   @Version('1')
+  @ResponseMessage('Verification code sent to your email')
   async login(@Req() { body, user, tracing }: ApiRequest): Promise<LoginOutput> {
     return this.loginUsecase.execute(body as LoginInput, { user, tracing })
+  }
+
+  @ApiOperation({ summary: 'Verify login 2FA email OTP and issue auth tokens' })
+  @ApiBody({ schema: openApiSchema(LoginVerifyOtpSchema) })
+  @ApiOkResponse({ schema: loginTokensSchema })
+  @HttpCode(200)
+  @ApiErrors(400, 403, 404)
+  @Post('login/verify-otp')
+  @Version('1')
+  @ResponseMessage('Login successful')
+  async verifyLoginOtp(@Req() { body, user, tracing }: ApiRequest): Promise<LoginVerifyOtpOutput> {
+    return this.loginVerifyOtpUsecase.execute(body as LoginVerifyOtpInput, { user, tracing })
+  }
+
+  @ApiOperation({ summary: 'Resend login 2FA email OTP' })
+  @ApiBody({ schema: openApiSchema(LoginResendOtpSchema) })
+  @ApiOkResponse({ schema: resendOtpSchema })
+  @HttpCode(200)
+  @ApiErrors(400, 404)
+  @Post('login/resend-otp')
+  @Version('1')
+  @ResponseMessage('Verification code resent successfully')
+  async resendLoginOtp(@Req() { body }: ApiRequest): Promise<LoginResendOtpOutput> {
+    return this.loginResendOtpUsecase.execute(body as LoginResendOtpInput)
   }
 
   @ApiOperation({ summary: 'Refresh an access token' })
@@ -84,6 +152,11 @@ export class LoginController {
     )
 
     const user = await this.userRepository.findOneWithRelation({ email: profile.email }, { password: true })
+
+    if (user && !user.isEmailVerified) {
+      const updatedUser = new UserEntity({ ...user, isEmailVerified: true })
+      await this.userRepository.create(updatedUser.toObject())
+    }
 
     const tokenNewPassword = this.tokenService.sign({
       email: user.email,

@@ -1,10 +1,12 @@
 import { RoleEnum } from '@/core/role/entity/role'
 import { IRoleRepository } from '@/core/role/repository/role'
+import { EmailVerificationEntity } from '@/core/user/entity/email-verification'
 import { SendEmailInput } from '@/infra/email'
 import { ILoggerAdapter } from '@/infra/logger'
 import { CreatedModel } from '@/infra/repository'
 import { IEventAdapter } from '@/libs/event'
 import { EventNameEnum } from '@/libs/event/types'
+import { CryptoUtils } from '@/utils/crypto'
 import { ValidateSchema } from '@/utils/decorators'
 import { ApiConflictException, ApiNotFoundException } from '@/utils/exception'
 import { IDGeneratorUtils } from '@/utils/id-generator'
@@ -20,6 +22,7 @@ export const UserCreateSchema = UserEntitySchema.pick({
   email: true,
   name: true
 })
+  .and(UserEntitySchema.pick({ timezone: true }).partial())
   .and(UserPasswordEntitySchema.pick({ password: true }))
   .and(InputValidator.object({ roles: InputValidator.array(InputValidator.enum(RoleEnum)).min(1) }))
 
@@ -39,7 +42,14 @@ export class UserCreateUsecase implements IUsecase {
       throw new ApiNotFoundException('roleNotFound')
     }
 
-    const entity = new UserEntity({ id: IDGeneratorUtils.uuid(), name: input.name, email: input.email, roles })
+    const entity = new UserEntity({
+      id: IDGeneratorUtils.uuid(),
+      name: input.name,
+      email: input.email,
+      timezone: input.timezone || 'UTC',
+      roles,
+      isEmailVerified: false
+    })
 
     const passwordEntity = new UserPasswordEntity({ id: IDGeneratorUtils.uuid(), password: input.password })
 
@@ -57,13 +67,22 @@ export class UserCreateUsecase implements IUsecase {
 
     const user = await this.userRepository.create(entity.toObject())
 
+    const otp = CryptoUtils.generateOTP(6)
+    const verification = new EmailVerificationEntity({
+      id: IDGeneratorUtils.uuid(),
+      email: input.email,
+      code: otp,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000)
+    })
+    await this.userRepository.saveEmailVerification(verification)
+
     this.loggerService.info({ message: 'user created successfully', obj: { user } })
 
     this.event.emit<SendEmailInput>(EventNameEnum.SEND_EMAIL, {
       email: input.email,
-      subject: 'Welcome',
-      template: 'welcome',
-      payload: { name: input.name }
+      subject: 'Verify your email address',
+      template: 'verify-email',
+      payload: { name: input.name, otp }
     })
 
     tracing.logEvent('user-created', `user: ${entity.email} created by: ${userData.email}`)

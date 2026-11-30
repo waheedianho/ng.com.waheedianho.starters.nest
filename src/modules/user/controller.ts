@@ -2,6 +2,7 @@ import { Controller, Delete, Get, HttpCode, Post, Put, Req, Version } from '@nes
 import { ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { UserEntitySchema } from '@/core/user/entity/user'
+import { AuthTokensResponseSchema } from '@/core/user/helper/auth-tokens'
 import {
   UserChangePasswordFieldsSchema,
   UserChangePasswordInput,
@@ -11,8 +12,19 @@ import { UserCreateInput, UserCreateOutput, UserCreateSchema } from '@/core/user
 import { UserDeleteInput, UserDeleteOutput } from '@/core/user/use-cases/user-delete'
 import { UserGetByIdInput, UserGetByIdOutput } from '@/core/user/use-cases/user-get-by-id'
 import { UserListInput, UserListOutput } from '@/core/user/use-cases/user-list'
+import { UserRegisterInput, UserRegisterOutput, UserRegisterSchema } from '@/core/user/use-cases/user-register'
+import {
+  UserResendEmailVerificationInput,
+  UserResendEmailVerificationOutput,
+  UserResendEmailVerificationSchema
+} from '@/core/user/use-cases/user-resend-email-verification'
 import { UserUpdateFieldsSchema, UserUpdateInput, UserUpdateOutput } from '@/core/user/use-cases/user-update'
-import { Permission } from '@/utils/decorators'
+import {
+  UserVerifyEmailInput,
+  UserVerifyEmailOutput,
+  UserVerifyEmailSchema
+} from '@/core/user/use-cases/user-verify-email'
+import { Permission, ResponseMessage } from '@/utils/decorators'
 import {
   ApiErrors,
   ApiPaginatedResponse,
@@ -31,11 +43,15 @@ import {
   IUserDeleteAdapter,
   IUserGetByIdAdapter,
   IUserListAdapter,
-  IUserUpdateAdapter
+  IUserRegisterAdapter,
+  IUserResendEmailVerificationAdapter,
+  IUserUpdateAdapter,
+  IUserVerifyEmailAdapter
 } from './adapter'
 
 const publicUser = UserEntitySchema.omit({ password: true })
 const userSchema = apiResponseSchema(publicUser)
+const verifyEmailTokensSchema = apiResponseSchema(AuthTokensResponseSchema)
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -44,14 +60,17 @@ const userSchema = apiResponseSchema(publicUser)
 export class UserController {
   constructor(
     private readonly createUsecase: IUserCreateAdapter,
+    private readonly registerUsecase: IUserRegisterAdapter,
     private readonly updateUsecase: IUserUpdateAdapter,
     private readonly deleteUsecase: IUserDeleteAdapter,
     private readonly listUsecase: IUserListAdapter,
     private readonly getByIdUsecase: IUserGetByIdAdapter,
-    private readonly changePassUsecase: IUserChangePasswordAdapter
+    private readonly changePassUsecase: IUserChangePasswordAdapter,
+    private readonly verifyEmailUsecase: IUserVerifyEmailAdapter,
+    private readonly resendVerificationUsecase: IUserResendEmailVerificationAdapter
   ) {}
 
-  @ApiOperation({ summary: 'Create a user' })
+  @ApiOperation({ summary: 'Create a user (Admin/Backoffice only)' })
   @ApiBody({ schema: openApiSchema(UserCreateSchema) })
   @ApiCreatedResponse({ schema: createdResourceSchema })
   @ApiErrors(400, 403, 404, 409)
@@ -61,6 +80,43 @@ export class UserController {
   @HttpCode(201)
   async create(@Req() { body, user, tracing }: ApiRequest): Promise<UserCreateOutput> {
     return this.createUsecase.execute(body as UserCreateInput, { user, tracing })
+  }
+
+  @ApiOperation({ summary: 'Public user registration' })
+  @ApiBody({ schema: openApiSchema(UserRegisterSchema) })
+  @ApiCreatedResponse({ schema: createdResourceSchema })
+  @ApiErrors(400, 404, 409)
+  @Post('register')
+  @Version('1')
+  @HttpCode(201)
+  async register(@Req() { body }: ApiRequest): Promise<UserRegisterOutput> {
+    return this.registerUsecase.execute(body as UserRegisterInput)
+  }
+
+  @ApiOperation({ summary: 'Verify user email with 6-digit OTP and issue auth tokens' })
+  @ApiBody({ schema: openApiSchema(UserVerifyEmailSchema) })
+  @ApiOkResponse({ schema: verifyEmailTokensSchema })
+  @ApiErrors(400, 404)
+  @Post('verify-email')
+  @Version('1')
+  @HttpCode(200)
+  @ResponseMessage('Email verified successfully')
+  async verifyEmail(@Req() { body }: ApiRequest): Promise<UserVerifyEmailOutput> {
+    return this.verifyEmailUsecase.execute(body as UserVerifyEmailInput)
+  }
+
+  @ApiOperation({ summary: 'Resend email verification OTP' })
+  @ApiBody({ schema: openApiSchema(UserResendEmailVerificationSchema) })
+  @ApiOkResponse({
+    description: 'Verification code resent successfully',
+    schema: apiResponseSchema()
+  })
+  @ApiErrors(400, 404)
+  @Post('resend-verification')
+  @Version('1')
+  @HttpCode(200)
+  async resendVerification(@Req() { body }: ApiRequest): Promise<UserResendEmailVerificationOutput> {
+    return this.resendVerificationUsecase.execute(body as UserResendEmailVerificationInput)
   }
 
   @ApiOperation({ summary: 'Update a user' })
@@ -93,7 +149,11 @@ export class UserController {
   }
 
   @ApiOperation({ summary: 'Get the signed-in user' })
-  @ApiOkResponse({ schema: apiResponseSchema(publicUser.pick({ id: true, email: true, name: true })) })
+  @ApiOkResponse({
+    schema: apiResponseSchema(
+      publicUser.pick({ id: true, email: true, name: true, timezone: true, profileImageUrl: true })
+    )
+  })
   @Get('/me')
   @Version('1')
   me(@Req() { user }: ApiRequest): UserRequest {

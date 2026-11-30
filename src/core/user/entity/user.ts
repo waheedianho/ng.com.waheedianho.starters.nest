@@ -7,8 +7,11 @@ import { UserPasswordEntity, UserPasswordEntitySchema } from './user-password'
 const ID = InputValidator.uuid()
 const Email = InputValidator.email()
 const Name = InputValidator.string()
+const Timezone = InputValidator.string().optional()
+const ProfileImageUrl = InputValidator.string().url().nullish()
 const Password = UserPasswordEntitySchema
 const Role = RoleEntitySchema
+const IsEmailVerified = InputValidator.boolean().optional()
 const CreatedAt = InputValidator.date().nullish()
 const UpdatedAt = InputValidator.date().nullish()
 const DeletedAt = InputValidator.date().nullish()
@@ -17,8 +20,11 @@ export const UserEntitySchema = InputValidator.object({
   id: ID,
   name: Name,
   email: Email,
+  timezone: Timezone,
+  profileImageUrl: ProfileImageUrl,
   roles: InputValidator.array(Role.optional()).min(1),
   password: Password.optional(),
+  isEmailVerified: IsEmailVerified,
   createdAt: CreatedAt,
   updatedAt: UpdatedAt,
   deletedAt: DeletedAt
@@ -31,9 +37,15 @@ export class UserEntity extends BaseEntity<UserEntity>() {
 
   email!: User['email']
 
+  timezone?: User['timezone']
+
+  profileImageUrl?: User['profileImageUrl']
+
   roles!: RoleEntity[]
 
   password!: UserPasswordEntity
+
+  isEmailVerified?: User['isEmailVerified']
 
   constructor(entity: User) {
     super(UserEntitySchema)

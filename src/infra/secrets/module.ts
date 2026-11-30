@@ -57,7 +57,8 @@ import { EnvEnum } from './types'
             PORT: InputValidator.number(),
             USER: InputValidator.string(),
             PASS: InputValidator.string(),
-            FROM: InputValidator.string().email()
+            FROM: InputValidator.string().email(),
+            FROM_NAME: InputValidator.string()
           }),
           AUTH: InputValidator.object({
             GOOGLE: InputValidator.object({

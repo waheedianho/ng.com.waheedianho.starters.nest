@@ -4,16 +4,17 @@ import { IUserRepository } from '@/core/user/repository/user'
 import { SendEmailInput } from '@/infra/email'
 import { IEventAdapter } from '@/libs/event'
 import { EventNameEnum } from '@/libs/event/types'
-import { ITokenAdapter } from '@/libs/token'
 import { ValidateSchema } from '@/utils/decorators'
-import { ApiBadRequestException, ApiNotFoundException, ApiUnauthorizedException } from '@/utils/exception'
+import { ApiBadRequestException, ApiNotFoundException } from '@/utils/exception'
+import { IDGeneratorUtils } from '@/utils/id-generator'
 import { IUsecase } from '@/utils/usecase'
 import { Infer, InputValidator } from '@/utils/validator'
 
 import { IResetPasswordRepository } from '../repository/reset-password'
 
 export const ResetPasswordConfirmSchema = InputValidator.object({
-  token: InputValidator.string(),
+  email: InputValidator.email(),
+  otp: InputValidator.string().length(6, 'Reset code must be exactly 6 digits'),
   password: InputValidator.string().min(5).max(200),
   confirmPassword: InputValidator.string().min(5).max(200)
 })
@@ -22,36 +23,39 @@ export class ResetPasswordConfirmUsecase implements IUsecase {
   constructor(
     private readonly resetPasswordTokenRepository: IResetPasswordRepository,
     private readonly userRepository: IUserRepository,
-    private readonly token: ITokenAdapter,
     private readonly event: IEventAdapter
   ) {}
 
   @ValidateSchema(ResetPasswordConfirmSchema)
   async execute(input: ResetPasswordConfirmInput): Promise<ResetPasswordConfirmOutput> {
-    const samePassword = input.password === input.confirmPassword
-
-    if (!samePassword) {
+    if (input.password !== input.confirmPassword) {
       throw new ApiBadRequestException('passwords are different')
     }
 
-    const token = await this.token.verify<ResetPasswordConfirmVerify>(input.token)
-
-    const user = await this.userRepository.findOneWithRelation({ id: token.id }, { password: true })
+    const user = await this.userRepository.findOneWithRelation({ email: input.email }, { password: true })
 
     if (!user) {
-      throw new ApiNotFoundException('user not found')
+      throw new ApiNotFoundException('userNotFound')
     }
 
     const userEntity = new UserEntity(user)
     const resetPasswordToken = await this.resetPasswordTokenRepository.findByIdUserId(userEntity.id)
 
     if (!resetPasswordToken) {
-      throw new ApiUnauthorizedException('token was expired')
+      throw new ApiBadRequestException('expiredOtp')
     }
 
-    const passwordEntity = new UserPasswordEntity(userEntity.password)
+    if (resetPasswordToken.token !== input.otp) {
+      throw new ApiBadRequestException('invalidOtp')
+    }
+
+    const passwordEntity = new UserPasswordEntity({
+      id: userEntity.password?.id ?? IDGeneratorUtils.uuid(),
+      password: input.password
+    })
 
     passwordEntity.createPassword()
+    userEntity.password = passwordEntity
 
     await this.userRepository.create(userEntity.toObject())
 
@@ -62,13 +66,9 @@ export class ResetPasswordConfirmUsecase implements IUsecase {
       payload: { name: userEntity.name }
     })
 
-    await this.resetPasswordTokenRepository.remove({ userId: userEntity.id })
+    await this.resetPasswordTokenRepository.removeByUserId(userEntity.id)
   }
 }
 
 export type ResetPasswordConfirmInput = Infer<typeof ResetPasswordConfirmSchema>
 export type ResetPasswordConfirmOutput = void
-
-export type ResetPasswordConfirmVerify = {
-  id: string
-}

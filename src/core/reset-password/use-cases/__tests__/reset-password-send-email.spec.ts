@@ -1,20 +1,16 @@
 import { ZodMockSchema } from '@mikemajesty/zod-mock-schema'
 import { Test } from '@nestjs/testing'
 
-import { PermissionEntitySchema } from '@/core/permission/entity/permission'
 import { RoleEntity, RoleEnum } from '@/core/role/entity/role'
 import { UserEntity, UserEntitySchema } from '@/core/user/entity/user'
 import { IUserRepository } from '@/core/user/repository/user'
 import { CreatedModel } from '@/infra/repository'
-import { ISecretsAdapter } from '@/infra/secrets'
 import { EmitEventOutput, IEventAdapter } from '@/libs/event'
-import { ITokenAdapter, SignOutput } from '@/libs/token'
-import { IConfirmResetPasswordAdapter, ISendEmailResetPasswordAdapter } from '@/modules/reset-password/adapter'
-import { ApiNotFoundException } from '@/utils/exception'
+import { EventNameEnum } from '@/libs/event/types'
+import { ISendEmailResetPasswordAdapter } from '@/modules/reset-password/adapter'
+import { ApiBadRequestException, ApiNotFoundException } from '@/utils/exception'
 import { TestUtils } from '@/utils/test/util'
-import { ZodExceptionIssue } from '@/utils/validator'
 
-import { ResetPasswordEntity } from '../../entity/reset-password'
 import { IResetPasswordRepository } from '../../repository/reset-password'
 import { ResetPasswordSendEmailInput, ResetPasswordSendEmailUsecase } from '../reset-password-send-email'
 
@@ -22,6 +18,7 @@ describe(ResetPasswordSendEmailUsecase.name, () => {
   let usecase: ISendEmailResetPasswordAdapter
   let repository: IResetPasswordRepository
   let userRepository: IUserRepository
+  let event: IEventAdapter
 
   beforeEach(async () => {
     const app = await Test.createTestingModule({
@@ -32,19 +29,10 @@ describe(ResetPasswordSendEmailUsecase.name, () => {
           useValue: {}
         },
         {
-          provide: ISecretsAdapter,
-          useValue: {
-            HOST: 'localhost'
-          }
-        },
-        {
           provide: IResetPasswordRepository,
-          useValue: {}
-        },
-        {
-          provide: ITokenAdapter,
           useValue: {
-            sign: TestUtils.mockReturnValue<SignOutput>({ token: 'token' })
+            removeByUserId: jest.fn(),
+            create: jest.fn()
           }
         },
         {
@@ -54,38 +42,33 @@ describe(ResetPasswordSendEmailUsecase.name, () => {
           }
         },
         {
-          provide: IConfirmResetPasswordAdapter,
-          useFactory: (
-            repository: IResetPasswordRepository,
-            userRepository: IUserRepository,
-            token: ITokenAdapter,
-            event: IEventAdapter,
-            secret: ISecretsAdapter
-          ) => {
-            return new ResetPasswordSendEmailUsecase(repository, userRepository, token, event, secret)
+          provide: ISendEmailResetPasswordAdapter,
+          useFactory: (resetRepo: IResetPasswordRepository, userRepo: IUserRepository, eventAdapter: IEventAdapter) => {
+            return new ResetPasswordSendEmailUsecase(resetRepo, userRepo, eventAdapter)
           },
-          inject: [IResetPasswordRepository, IUserRepository, ITokenAdapter, IEventAdapter, ISecretsAdapter]
+          inject: [IResetPasswordRepository, IUserRepository, IEventAdapter]
         }
       ]
     }).compile()
 
-    usecase = app.get(IConfirmResetPasswordAdapter)
+    usecase = app.get(ISendEmailResetPasswordAdapter)
     repository = app.get(IResetPasswordRepository)
     userRepository = app.get(IUserRepository)
+    event = app.get(IEventAdapter)
   })
 
-  test('when no input is specified, should expect an error', async () => {
-    await TestUtils.expectZodError(
-      () => usecase.execute({} as ResetPasswordSendEmailInput),
-      (issues: ZodExceptionIssue[]) => {
-        expect(issues).toEqual([
-          {
-            message: 'Invalid input: expected string, received undefined',
-            path: TestUtils.nameOf<ResetPasswordSendEmailInput>('email')
-          }
+  test('when no input is specified, should throw ApiBadRequestException with validation details', async () => {
+    expect.assertions(2)
+    try {
+      await usecase.execute({} as ResetPasswordSendEmailInput)
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiBadRequestException)
+      expect((error as ApiBadRequestException).parameters?.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: [TestUtils.nameOf<ResetPasswordSendEmailInput>('email')] })
         ])
-      }
-    )
+      )
+    }
   })
 
   const input: ResetPasswordSendEmailInput = { email: 'admin@admin.com' }
@@ -103,25 +86,26 @@ describe(ResetPasswordSendEmailUsecase.name, () => {
     }
   })
 
-  const resetPasswordMock = new ZodMockSchema(PermissionEntitySchema)
-  const resetPassword = resetPasswordMock.generate({
-    overrides: {
-      name: 'create:name'
-    }
-  })
-
-  test('when token was found, should expect void', async () => {
+  test('when user exists, should generate 6-digit OTP and send email', async () => {
     userRepository.findOne = TestUtils.mockResolvedValue<UserEntity>(user)
-    repository.findByIdUserId = TestUtils.mockResolvedValue<ResetPasswordEntity>(resetPassword)
-
-    await expect(usecase.execute(input)).resolves.toBeUndefined()
-  })
-
-  test('when token was not found, should expect void', async () => {
-    userRepository.findOne = TestUtils.mockResolvedValue<UserEntity>(user)
-    repository.findByIdUserId = TestUtils.mockResolvedValue<ResetPasswordEntity>(null)
+    repository.removeByUserId = jest.fn().mockResolvedValue(undefined)
     repository.create = TestUtils.mockResolvedValue<CreatedModel>()
 
     await expect(usecase.execute(input)).resolves.toBeUndefined()
+    expect(repository.removeByUserId).toHaveBeenCalledWith(user.id)
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        token: expect.stringMatching(/^\d{6}$/)
+      })
+    )
+    expect(event.emit).toHaveBeenCalledWith(EventNameEnum.SEND_EMAIL, {
+      email: user.email,
+      subject: 'Reset password',
+      template: 'reque-reset-password',
+      payload: {
+        name: user.name,
+        otp: expect.stringMatching(/^\d{6}$/)
+      }
+    })
   })
 })

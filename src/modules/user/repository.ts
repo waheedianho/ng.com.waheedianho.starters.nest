@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common'
 import { FindOptionsOrder, FindOptionsRelations, FindOptionsWhere, Not, Repository } from 'typeorm'
 
+import { EmailVerificationEntity } from '@/core/user/entity/email-verification'
 import { UserEntity } from '@/core/user/entity/user'
 import { IUserRepository } from '@/core/user/repository/user'
 import { UserListInput, UserListOutput } from '@/core/user/use-cases/user-list'
+import { EmailVerificationSchema } from '@/infra/database/postgres/schemas/email-verification'
 import { UserSchema } from '@/infra/database/postgres/schemas/user'
 import { TypeORMRepository } from '@/infra/repository/postgres/repository'
 import { ConvertTypeOrmFilter, SearchTypeEnum, ValidateDatabaseSortAllowed } from '@/utils/decorators'
@@ -55,6 +57,25 @@ export class UserRepository extends TypeORMRepository<Model> implements IUserRep
     })
 
     return { docs: docs.map((doc) => new UserEntity(doc).toObject()), total, page: input.page, limit: input.limit }
+  }
+
+  async saveEmailVerification(verification: EmailVerificationEntity): Promise<EmailVerificationEntity> {
+    const repo = this.repository.manager.getRepository(EmailVerificationSchema)
+    await repo.delete({ email: verification.email })
+    const entity = repo.create(verification.toObject() as unknown as EmailVerificationSchema)
+    const saved = await repo.save(entity)
+    return new EmailVerificationEntity(saved)
+  }
+
+  async findEmailVerificationByEmail(email: string): Promise<EmailVerificationEntity | null> {
+    const repo = this.repository.manager.getRepository(EmailVerificationSchema)
+    const doc = await repo.findOne({ where: { email }, order: { createdAt: 'DESC' } })
+    return doc ? new EmailVerificationEntity(doc) : null
+  }
+
+  async removeEmailVerification(id: string): Promise<void> {
+    const repo = this.repository.manager.getRepository(EmailVerificationSchema)
+    await repo.delete({ id })
   }
 }
 

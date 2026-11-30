@@ -6,7 +6,6 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { PermissionSchema } from '../schemas/permission';
 import { RoleSchema } from '../schemas/role';
-import { UserSchema } from '../schemas/user';
 import { UserPasswordSchema } from '../schemas/user-password';
 import { userPermissions } from './1727654555722-insertPermissions';
 
@@ -27,7 +26,10 @@ export class insertUser1727655177319 implements MigrationInterface {
       roles: roles.map((r) => new RoleEntity(r))
     });
     entity.password = password;
-    await queryRunner.manager.insert(UserSchema, entity as QueryDeepPartialEntity<UserSchema>);
+    await queryRunner.query(
+      `INSERT INTO "users" ("id", "name", "email", "password_id") VALUES ($1, $2, $3, $4)`,
+      [entity.id, entity.name, entity.email, password.id]
+    );
 
     for (const role of roles) {
       await queryRunner.query(`INSERT INTO users_roles (users_id, roles_id) VALUES('${entity.id}', '${role.id}');`);
@@ -64,7 +66,7 @@ export class insertUser1727655177319 implements MigrationInterface {
     await queryRunner.manager.delete(UserPasswordSchema, {
       password: '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918'
     });
-    await queryRunner.manager.delete(UserSchema, { email: 'admin@admin.com' });
+    await queryRunner.query(`DELETE FROM "users" WHERE "email" = $1`, ['admin@admin.com']);
     await queryRunner.query(`Delete from permissions_roles`);
   }
 }

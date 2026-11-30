@@ -1,8 +1,5 @@
-/**
- * @see https://github.com/mikemajesty/nestjs-microservice-boilerplate-api/blob/master/guides/modules/controller.md
- */
 import { Controller, HttpCode, Post, Put, Req, Version } from '@nestjs/common'
-import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger'
+import { ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import {
   ResetPasswordConfirmInput,
@@ -27,28 +24,25 @@ export class ResetPasswordController {
     private readonly confirmResetPasswordUsecase: IConfirmResetPasswordAdapter
   ) {}
 
-  @ApiOperation({ summary: 'Request a password reset email' })
+  @ApiOperation({ summary: 'Request a password reset OTP' })
   @ApiBody({ schema: openApiSchema(ResetPasswordSendEmailSchema) })
-  @ApiCreatedResponse({ description: 'Reset request accepted', schema: apiResponseSchema() })
+  @ApiOkResponse({ description: 'Password reset OTP sent', schema: apiResponseSchema() })
   @ApiErrors(400, 404)
   @Post('send-email')
   @Version('1')
+  @HttpCode(200)
   async sendEmail(@Req() { body }: ApiRequest): Promise<ResetPasswordSendEmailOutput> {
     return await this.sendEmailUsecase.execute(body as ResetPasswordSendEmailInput)
   }
 
-  @ApiOperation({ summary: 'Reset a password' })
-  @ApiParam({ name: 'token', type: String, description: 'Password reset token' })
-  @ApiBody({ schema: openApiSchema(ResetPasswordConfirmSchema.omit({ token: true })) })
+  @ApiOperation({ summary: 'Reset a password using OTP' })
+  @ApiBody({ schema: openApiSchema(ResetPasswordConfirmSchema) })
   @ApiOkResponse({ description: 'Password reset', schema: apiResponseSchema() })
-  @ApiErrors(400, 401, 404)
-  @Put(':token')
+  @ApiErrors(400, 404)
+  @Put()
   @Version('1')
   @HttpCode(200)
-  async confirmResetPassword(@Req() { params, body }: ApiRequest): Promise<ResetPasswordConfirmOutput> {
-    return await this.confirmResetPasswordUsecase.execute({
-      token: params.token,
-      ...body
-    } as ResetPasswordConfirmInput)
+  async confirmResetPassword(@Req() { body }: ApiRequest): Promise<ResetPasswordConfirmOutput> {
+    return await this.confirmResetPasswordUsecase.execute(body as ResetPasswordConfirmInput)
   }
 }

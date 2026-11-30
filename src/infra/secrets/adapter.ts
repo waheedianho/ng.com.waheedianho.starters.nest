@@ -29,6 +29,7 @@ export abstract class ISecretsAdapter {
     USER: string
     PASS: string
     FROM: string
+    FROM_NAME: string
   }
 
   REDIS_URL!: string

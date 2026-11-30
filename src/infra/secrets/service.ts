@@ -41,7 +41,8 @@ export class SecretsService implements ISecretsAdapter {
     PORT: Number(this.config.get('EMAIL_PORT')),
     USER: this.config.get('EMAIL_USER'),
     PASS: this.config.get('EMAIL_PASS'),
-    FROM: this.config.get('EMAIL_FROM')
+    FROM: this.config.get('EMAIL_FROM'),
+    FROM_NAME: this.config.get('EMAIL_FROM_NAME') || 'NestJS Starter'
   }
 
   POSTGRES = {

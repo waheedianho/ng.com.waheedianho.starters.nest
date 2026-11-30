@@ -10,9 +10,7 @@ import { IUserRepository } from '@/core/user/repository/user'
 import { RedisCacheModule } from '@/infra/cache/redis'
 import { ResetPasswordSchema } from '@/infra/database/postgres/schemas/reset-password'
 import { LoggerModule } from '@/infra/logger'
-import { ISecretsAdapter, SecretsModule } from '@/infra/secrets'
 import { EventLibModule, IEventAdapter } from '@/libs/event'
-import { ITokenAdapter, TokenLibModule } from '@/libs/token'
 
 import { UserModule } from '../user/module'
 import { IConfirmResetPasswordAdapter, ISendEmailResetPasswordAdapter } from './adapter'
@@ -21,12 +19,9 @@ import { ResetPasswordRepository } from './repository'
 
 @Module({
   imports: [
-    TokenLibModule,
-    SecretsModule,
     LoggerModule,
     RedisCacheModule,
     UserModule,
-    TokenLibModule,
     EventLibModule,
     TypeOrmModule.forFeature([ResetPasswordSchema])
   ],
@@ -44,25 +39,22 @@ import { ResetPasswordRepository } from './repository'
       useFactory: (
         resetpasswordtokenRepository: IResetPasswordRepository,
         userRepository: IUserRepository,
-        token: ITokenAdapter,
-        event: IEventAdapter,
-        secret: ISecretsAdapter
+        event: IEventAdapter
       ) => {
-        return new ResetPasswordSendEmailUsecase(resetpasswordtokenRepository, userRepository, token, event, secret)
+        return new ResetPasswordSendEmailUsecase(resetpasswordtokenRepository, userRepository, event)
       },
-      inject: [IResetPasswordRepository, IUserRepository, ITokenAdapter, IEventAdapter, ISecretsAdapter]
+      inject: [IResetPasswordRepository, IUserRepository, IEventAdapter]
     },
     {
       provide: IConfirmResetPasswordAdapter,
       useFactory: (
         resetpasswordtokenRepository: IResetPasswordRepository,
         userRepository: IUserRepository,
-        token: ITokenAdapter,
         event: IEventAdapter
       ) => {
-        return new ResetPasswordConfirmUsecase(resetpasswordtokenRepository, userRepository, token, event)
+        return new ResetPasswordConfirmUsecase(resetpasswordtokenRepository, userRepository, event)
       },
-      inject: [IResetPasswordRepository, IUserRepository, ITokenAdapter, IEventAdapter]
+      inject: [IResetPasswordRepository, IUserRepository, IEventAdapter]
     }
   ],
   exports: [IResetPasswordRepository, ISendEmailResetPasswordAdapter]
