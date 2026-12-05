@@ -1,3 +1,5 @@
+import { PaymentProviderEnum } from '../payment/types'
+
 export abstract class ISecretsAdapter {
   ENV!: string
   TIMEOUT!: number
@@ -54,5 +56,26 @@ export abstract class ISecretsAdapter {
       CLIENT_SECRET: string
       REDIRECT_URL: string
     }
+  }
+
+  PAYMENT!: {
+    PROVIDER: PaymentProviderEnum
+    DEFAULT_CURRENCY: string
+    STRIPE: {
+      SECRET_KEY?: string
+      WEBHOOK_SECRET?: string
+      BASE_URL: string
+    }
+    PAYSTACK: {
+      SECRET_KEY?: string
+      BASE_URL: string
+    }
+  }
+
+  WEBHOOK!: {
+    IP_WHITELIST_ENABLED: boolean
+    TRUST_PROXY: boolean
+    ALLOWED_IPS: string[]
+    SOURCE_ALLOWED_IPS: Record<string, string[]>
   }
 }

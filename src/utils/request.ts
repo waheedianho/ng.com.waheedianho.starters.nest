@@ -20,6 +20,7 @@ export type UserRequest = Pick<UserEntity, 'email' | 'name' | 'id'>
 export interface ApiRequest {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly body: any
+  readonly rawBody?: Buffer
   readonly tracing: TracingType
   readonly user: UserRequest
   readonly params: { [key: string]: string | number }

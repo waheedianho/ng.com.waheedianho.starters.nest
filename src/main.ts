@@ -1,3 +1,6 @@
+/**
+ * @see https://github.com/mikemajesty/nestjs-microservice-boilerplate-api/blob/master/guides/setup/main.md
+ */
 import './utils/tracing'
 
 import { RequestMethod, VersioningType } from '@nestjs/common'
@@ -23,7 +26,8 @@ import { changeLanguage, initI18n, normalizeLocale } from './utils/validator'
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
-    cors: true
+    cors: true,
+    rawBody: true
   })
 
   const loggerService = app.get(ILoggerAdapter)

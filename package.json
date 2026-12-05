@@ -26,6 +26,7 @@
     "docker:start": "npm run docker:stop && npm run docker:build && npm run docker:run",
     "typeorm": "TS_NODE_PROJECT=tsconfig.json ts-node -r tsconfig-paths/register \"./node_modules/typeorm/cli.js\"",
     "migrate": "node migration.js",
+    "migration-postgres:status": "TS_NODE_PROJECT=tsconfig.json ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:show --dataSource ./src/infra/database/postgres/config.ts",
     "migration-postgres:create": "TS_NODE_PROJECT=tsconfig.json ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:create ./src/infra/database/postgres/migrations/Name",
     "migration-postgres:generate": "TS_NODE_PROJECT=tsconfig.json ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:generate -d ./src/infra/database/postgres/config.ts ./src/infra/database/postgres/migrations/Name",
     "migration-postgres:run": "TS_NODE_PROJECT=tsconfig.json ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run --dataSource ./src/infra/database/postgres/config.ts",

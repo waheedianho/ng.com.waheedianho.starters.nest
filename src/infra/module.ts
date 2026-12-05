@@ -7,7 +7,9 @@ import { PostgresDatabaseModule } from './database/postgres/module'
 import { EmailModule } from './email'
 import { HttpModule } from './http'
 import { LoggerModule } from './logger'
+import { PaymentInfraModule } from './payment'
 import { SecretsModule } from './secrets'
+import { WebhookModule } from './webhook'
 
 @Module({
   imports: [
@@ -18,7 +20,9 @@ import { SecretsModule } from './secrets'
     HttpModule,
     RedisCacheModule,
     MemoryCacheModule,
-    EmailModule
+    EmailModule,
+    PaymentInfraModule,
+    WebhookModule
   ],
   exports: [
     SecretsModule,
@@ -27,7 +31,9 @@ import { SecretsModule } from './secrets'
     HttpModule,
     RedisCacheModule,
     MemoryCacheModule,
-    EmailModule
+    EmailModule,
+    PaymentInfraModule,
+    WebhookModule
   ]
 })
 export class InfraModule {}

@@ -22,6 +22,7 @@ import {
 } from './middlewares/interceptors'
 import { AlertModule } from './modules/alert/module'
 import { CatModule } from './modules/cat/module'
+import { PaymentModule } from './modules/payment/module'
 import { PermissionModule } from './modules/permission/module'
 import { ResetPasswordModule } from './modules/reset-password/module'
 import { RoleModule } from './modules/role/module'
@@ -39,6 +40,7 @@ import { RoleModule } from './modules/role/module'
     ResetPasswordModule,
     RoleModule,
     PermissionModule,
+    PaymentModule,
     LoggerModule
   ],
   providers: [
